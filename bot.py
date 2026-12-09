@@ -34,30 +34,48 @@ def run():
     if os.path.exists("clinics.txt"):
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
-            context = browser.new_context(viewport={"width": 1280, "height": 2000}, user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
-            page = context.new_page()
+            context = browser.new_context(
+                viewport={"width": 1280, "height": 2000},
+                ignore_https_errors=True,
+                user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+            )
 
             for line in open("clinics.txt", encoding="utf-8"):
                 parts = line.strip().split("|")
                 if len(parts) < 2: continue
                 name, domain, path = parts[0], parts[1], parts[2] if len(parts) > 2 else ""
                 base_url = u(domain, path)
+                # Eigener sauberer Tab pro Klinik (verhindert Weiterleitungs-Staus!)
+                page = context.new_page()
                 try:
                     page.goto(base_url, timeout=18000, wait_until="domcontentloaded")
                     page.wait_for_timeout(2000)
+
+                    # 1. Cookie-Banner wegklicken
                     for label in ["Alle akzeptieren", "Akzeptieren", "Zustimmen", "Accept all"]:
                         try:
                             btn = page.locator(f"button:has-text('{label}'), a:has-text('{label}')").first
                             if btn.is_visible(timeout=300): btn.click(); page.wait_for_timeout(800); break
                         except Exception: pass
 
-                    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-                    page.wait_for_timeout(1500)
+                    # 2. Falls ein Filter "Psychologen" oder "Therapeuten" existiert (wie bei GLG!), anklicken
+                    for filter_lbl in ["Psychologen", "Psychologie", "Therapeuten"]:
+                        try:
+                            flt = page.locator(f"label:has-text('{filter_lbl}'), option:has-text('{filter_lbl}'), button:has-text('{filter_lbl}'), li:has-text('{filter_lbl}')").first
+                            if flt.is_visible(timeout=300):
+                                flt.click()
+                                page.wait_for_timeout(1200)
+                                break
+                        except Exception: pass
 
-                    # Diagnose-Ausgabe für Vivantes & GLG ins GitHub-Log
-                    if "vivantes" in domain.lower() or "glg" in domain.lower():
-                        txt_dump = page.evaluate("() => document.body ? document.body.innerText : ''")
-                        print(f"=== LOG {name} ===", txt_dump[:1500])
+                    # 3. Runterscrollen & "Weitere Stellen" klicken
+                    for _ in range(2):
+                        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+                        page.wait_for_timeout(700)
+                        try:
+                            more = page.locator("button:has-text('Weitere'), button:has-text('Mehr'), a:has-text('Weitere Stellen')").first
+                            if more.is_visible(timeout=300): more.click(); page.wait_for_timeout(1000)
+                        except Exception: pass
 
                     for frame in page.frames:
                         try:
@@ -74,7 +92,8 @@ def run():
                         except Exception: continue
                 except Exception as e:
                     print(f"Skip {name}: {e}")
-                    continue
+                finally:
+                    page.close()
             browser.close()
 
     if hits > 0:
