@@ -14,7 +14,8 @@ BAD_WORDS = [
     "physiotherap", "sozialarbeit", "sekretariat", "fachbereich", "abteilung",
     "klinik für", "zentrum für", "weiterbildung", "studium", "veranstaltung",
     "alle stellen", "zurück", "mehr erfahren", "weiterlesen", "übersicht", "initiativ",
-    "cookie", "einstellungen", "suche nach", "suchbegriff", "filter"
+    "cookie", "einstellungen", "suche nach", "suchbegriff", "filter",
+    "wir suchen", "wir bieten", "ihre bewerbung", "unsere mitarbeiter", "freuen uns"
 ]
 
 ROLE_KWS = ["praktische tätigkeit", "pt1", "pt 1", "pt i", "pia", "psycholog", "psychotherapeut"]
@@ -31,14 +32,18 @@ def send_tg(text):
 
 def is_real_job(line_text):
     t_low = line_text.lower()
+    # 1. Keine ganzen Fließtext-Sätze (enden mit Punkt oder Ausrufezeichen)
+    if line_text.endswith(".") or line_text.endswith("!") or line_text.endswith("?"):
+        return False
+    # 2. Keine Blacklist-Wörter oder Werbesätze
     if any(b in t_low for b in BAD_WORDS):
         return False
+    # 3. PIA-Check
     if re.search(r'\bpia\b', t_low) and not any(ok in t_low for ok in ["ausbildung", "praktisch", "pt1", "pt 1", "m/w/d", "w/m/d"]):
         return False
     return any(rk in t_low for rk in ROLE_KWS) and any(sig in t_low for sig in TITLE_SIGNALS)
 
 def interact_and_read(page, base_url):
-    # 1. Cookie-Banner wegklicken
     for label in ["Alle akzeptieren", "Akzeptieren", "Zustimmen", "Einverstanden", "Accept all", "Alle auswählen"]:
         try:
             btn = page.locator(f"button:has-text('{label}'), a:has-text('{label}')").first
@@ -49,17 +54,17 @@ def interact_and_read(page, base_url):
         except Exception:
             pass
 
-    # 2. Suchfeld nutzen (falls vorhanden), um gezielt Psychologie-Stellen nach vorne zu holen
-    try:
-        search_input = page.locator("input[type='search'], input[placeholder*='Such' i], input[placeholder*='Job' i], input[placeholder*='Stelle' i], input[name*='q' i], input[name*='search' i]").first
-        if search_input.is_visible(timeout=400):
-            search_input.fill("Psycholog")
-            search_input.press("Enter")
-            page.wait_for_timeout(1500)
-    except Exception:
-        pass
+    # Nur ins Suchfeld tippen, wenn die URL nicht schon eine eigene Suche (?search=...) mitbringt
+    if "?" not in base_url:
+        try:
+            search_input = page.locator("input[type='search'], input[placeholder*='Such' i], input[placeholder*='Job' i], input[placeholder*='Stelle' i], input[name*='q' i], input[name*='search' i]").first
+            if search_input.is_visible(timeout=400):
+                search_input.fill("Psych")
+                search_input.press("Enter")
+                page.wait_for_timeout(1500)
+        except Exception:
+            pass
 
-    # 3. Runterscrollen & "Mehr anzeigen" klicken
     for _ in range(2):
         try:
             page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
@@ -71,22 +76,18 @@ def interact_and_read(page, base_url):
         except Exception:
             pass
 
-    # 4. Alle sichtbaren Textzeilen + Links aus allen Frames sammeln
     results = []
     for frame in page.frames:
         try:
-            # Alle Links mit Text & URL holen
             link_map = {}
             for item in frame.eval_on_selector_all("a", "els => els.map(e => ({href: e.href || '', text: (e.innerText || '').trim()}))"):
                 if item["href"].startswith("http") and len(item["text"]) > 5:
                     link_map[item["text"].lower()] = item["href"]
 
-            # Sichtbaren Volltext Zeile für Zeile durchgehen (erwischt auch JS-Karten ohne echtes href!)
             body_text = frame.evaluate("() => document.body ? document.body.innerText : ''")
             for raw_line in body_text.splitlines():
                 clean_line = re.sub(r'\s+', ' ', raw_line).strip()
-                if 10 <= len(clean_line) <= 180 and is_real_job(clean_line):
-                    # Passenden Direktlink suchen, sonst die Karriereseite selbst verwenden
+                if 10 <= len(clean_line) <= 150 and is_real_job(clean_line):
                     matched_url = base_url
                     for l_txt, l_href in link_map.items():
                         if clean_line.lower() in l_txt or l_txt in clean_line.lower():
@@ -128,8 +129,6 @@ def run():
 
     if hits > 0:
         json.dump(list(seen), open(SEEN_FILE, "w"))
-    else:
-        send_tg(f"ℹ️ Suchlauf fertig: {checked} Klinikseiten geprüft, 0 neue passende Stellen.")
 
 run()
 
