@@ -7,17 +7,7 @@ SEEN_FILE = "seen_jobs.json"
 S = chr(47)
 PROTO = "https:" + S + S
 
-BAD_WORDS = [
-    "institutsambulanz", "ambulanz", "sprechstunde", "patienten", "behandlung",
-    "beratung", "team", "über uns", "kontakt", "impressum", "datenschutz",
-    "pflege", "arzt", "ärztin", "chefarzt", "oberarzt", "ergotherap",
-    "physiotherap", "sozialarbeit", "sekretariat", "fachbereich", "abteilung",
-    "klinik für", "zentrum für", "weiterbildung", "studium", "veranstaltung",
-    "alle stellen", "zurück", "mehr erfahren", "weiterlesen", "übersicht", "initiativ",
-    "cookie", "einstellungen", "suche nach", "suchbegriff", "filter",
-    "wir suchen", "wir bieten", "ihre bewerbung", "unsere mitarbeiter", "freuen uns"
-]
-
+BAD_WORDS = ["institutsambulanz", "ambulanz", "sprechstunde", "patienten", "behandlung", "beratung", "team", "über uns", "kontakt", "impressum", "datenschutz", "pflege", "arzt", "ärztin", "chefarzt", "oberarzt", "ergotherap", "physiotherap", "sozialarbeit", "sekretariat", "fachbereich", "abteilung", "klinik für", "zentrum für", "weiterbildung", "studium", "veranstaltung", "alle stellen", "zurück", "mehr erfahren", "weiterlesen", "übersicht", "initiativ", "cookie", "einstellungen", "suche nach", "suchbegriff", "filter", "wir suchen", "wir bieten", "ihre bewerbung", "unsere mitarbeiter", "freuen uns"]
 ROLE_KWS = ["praktische tätigkeit", "pt1", "pt 1", "pt i", "pia", "psycholog", "psychotherapeut"]
 TITLE_SIGNALS = ["m/w/d", "w/m/d", "d/m/w", "m/w/x", "*in", ":in", "/in", "in ausbildung", "pt1", "pt 1", "pt i", "praktische tätigkeit", "vollzeit", "teilzeit", "unbefristet", "befristet"]
 
@@ -32,57 +22,10 @@ def send_tg(text):
 
 def is_real_job(line_text):
     t_low = line_text.lower()
-    if line_text.endswith(".") or line_text.endswith("!") or line_text.endswith("?"):
-        return False
-    if any(b in t_low for b in BAD_WORDS):
-        return False
-    if re.search(r'\bpia\b', t_low) and not any(ok in t_low for ok in ["ausbildung", "praktisch", "pt1", "pt 1", "m/w/d", "w/m/d"]):
-        return False
+    if line_text.endswith(".") or line_text.endswith("!") or line_text.endswith("?"): return False
+    if any(b in t_low for b in BAD_WORDS): return False
+    if re.search(r'\bpia\b', t_low) and not any(ok in t_low for ok in ["ausbildung", "praktisch", "pt1", "pt 1", "m/w/d", "w/m/d"]): return False
     return any(rk in t_low for rk in ROLE_KWS) and any(sig in t_low for sig in TITLE_SIGNALS)
-
-def interact_and_read(page, base_url):
-    for label in ["Alle akzeptieren", "Akzeptieren", "Zustimmen", "Einverstanden", "Accept all", "Alle auswählen"]:
-        try:
-            btn = page.locator(f"button:has-text('{label}'), a:has-text('{label}')").first
-            if btn.is_visible(timeout=300):
-                btn.click()
-                page.wait_for_timeout(800)
-                break
-        except Exception:
-            pass
-
-    for _ in range(3):
-        try:
-            page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-            page.wait_for_timeout(700)
-            more_btn = page.locator("button:has-text('Mehr'), button:has-text('Weitere'), a:has-text('Mehr Stellen'), a:has-text('Weitere Stellen')").first
-            if more_btn.is_visible(timeout=300):
-                more_btn.click()
-                page.wait_for_timeout(1000)
-        except Exception:
-            pass
-
-    results = []
-    for frame in page.frames:
-        try:
-            link_map = {}
-            for item in frame.eval_on_selector_all("a", "els => els.map(e => ({href: e.href || '', text: (e.innerText || '').trim()}))"):
-                if item["href"].startswith("http") and len(item["text"]) > 5:
-                    link_map[item["text"].lower()] = item["href"]
-
-            body_text = frame.evaluate("() => document.body ? document.body.innerText : ''")
-            for raw_line in body_text.splitlines():
-                clean_line = re.sub(r'\s+', ' ', raw_line).strip()
-                if 10 <= len(clean_line) <= 150 and is_real_job(clean_line):
-                    matched_url = base_url
-                    for l_txt, l_href in link_map.items():
-                        if clean_line.lower() in l_txt or l_txt in clean_line.lower():
-                            matched_url = l_href
-                            break
-                    results.append((clean_line, matched_url))
-        except Exception:
-            continue
-    return results
 
 def run():
     seen = set(json.load(open(SEEN_FILE))) if os.path.exists(SEEN_FILE) else set()
@@ -101,13 +44,36 @@ def run():
                 base_url = u(domain, path)
                 try:
                     page.goto(base_url, timeout=18000, wait_until="domcontentloaded")
+                    page.wait_for_timeout(2000)
+                    for label in ["Alle akzeptieren", "Akzeptieren", "Zustimmen", "Accept all"]:
+                        try:
+                            btn = page.locator(f"button:has-text('{label}'), a:has-text('{label}')").first
+                            if btn.is_visible(timeout=300): btn.click(); page.wait_for_timeout(800); break
+                        except Exception: pass
+
+                    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
                     page.wait_for_timeout(1500)
-                    for job_title, job_url in interact_and_read(page, base_url):
-                        uid = f"{name}|{job_title.lower()}"
-                        if uid not in seen:
-                            seen.add(uid); hits += 1
-                            send_tg(f"🏥 <b>{name}:</b>\n\n<b>{job_title}</b>\n🔗 <a href='{job_url}'>Zur Stellenanzeige / Jobbörse</a>")
-                except Exception:
+
+                    # Diagnose-Ausgabe für Vivantes & GLG ins GitHub-Log
+                    if "vivantes" in domain.lower() or "glg" in domain.lower():
+                        txt_dump = page.evaluate("() => document.body ? document.body.innerText : ''")
+                        print(f"=== LOG {name} ===", txt_dump[:1500])
+
+                    for frame in page.frames:
+                        try:
+                            link_map = {item["text"].lower(): item["href"] for item in frame.eval_on_selector_all("a", "els => els.map(e => ({href: e.href || '', text: (e.innerText || '').trim()}))") if item["href"].startswith("http") and len(item["text"]) > 5}
+                            body_text = frame.evaluate("() => document.body ? document.body.innerText : ''")
+                            for raw_line in body_text.splitlines():
+                                clean_line = re.sub(r'\s+', ' ', raw_line).strip()
+                                if 10 <= len(clean_line) <= 150 and is_real_job(clean_line):
+                                    matched_url = next((h for t, h in link_map.items() if clean_line.lower() in t or t in clean_line.lower()), base_url)
+                                    uid = f"{name}|{clean_line.lower()}"
+                                    if uid not in seen:
+                                        seen.add(uid); hits += 1
+                                        send_tg(f"🏥 <b>{name}:</b>\n\n<b>{clean_line}</b>\n🔗 <a href='{matched_url}'>Zur Stellenanzeige / Jobbörse</a>")
+                        except Exception: continue
+                except Exception as e:
+                    print(f"Skip {name}: {e}")
                     continue
             browser.close()
 
@@ -115,9 +81,6 @@ def run():
         json.dump(list(seen), open(SEEN_FILE, "w"))
 
 run()
-
-
-
 
 
 
