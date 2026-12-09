@@ -1,4 +1,4 @@
-import os, json, time, urllib.parse, xml.etree.ElementTree as ET, requests
+import os, json, re, time, urllib.parse, xml.etree.ElementTree as ET, requests
 
 TOKEN = os.environ["TELEGRAM_TOKEN"].strip()
 CHAT_ID = os.environ["TELEGRAM_CHAT_ID"].strip()
@@ -8,58 +8,60 @@ PROTO = "https:" + S + S
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0 Safari/537.36"}
 
 def u(domain, path=""):
-    d = domain.strip("/")
+    d = domain.replace("https:", "").replace("http:", "").strip("/")
     p = path.strip("/").replace("/", S)
     return PROTO + d + (S + p if p else "")
 
 def send_tg(text):
     url = u("api.telegram.org", f"bot{TOKEN}/sendMessage")
-    r = requests.post(url, data={"chat_id": CHAT_ID, "text": text, "parse_mode": "HTML"})
-    print("TG:", r.status_code)
+    requests.post(url, data={"chat_id": CHAT_ID, "text": text, "parse_mode": "HTML"})
     time.sleep(0.4)
 
 def run():
     seen = set(json.load(open(SEEN_FILE))) if os.path.exists(SEEN_FILE) else set()
     new_hits = 0
 
-    queries = [
-        '"Praktische Tätigkeit 1" Berlin OR Brandenburg OR Leipzig OR Halle',
-        '"PT1" Psychotherapie Berlin OR Brandenburg OR Leipzig OR Halle',
-        '"PiA" Psychiatrie OR Psychosomatik Berlin OR Brandenburg OR Leipzig',
-        '"Plötzensee" OR "Justizvollzugskrankenhaus" OR "JVA" Berlin OR Brandenburg OR Leipzig Psychologe OR Psychologin OR PiA',
-        '"Maßregelvollzug" OR "Forensische Psychiatrie" Berlin OR Brandenburg OR Altscherbitz Psychologe OR Psychologin OR PiA',
-        '"Psychosomatik" OR "Suchttherapie" Reha Psychologe OR Psychologin Berlin OR Brandenburg OR Leipzig',
-        '"Psychologe" OR "Psychologin" Klinik Berlin OR Brandenburg Stellenangebot',
-        '"Psychologe" OR "Psychologin" Klinik Leipzig OR Halle Stellenangebot',
-        '"Vivantes" OR "Charité" OR "Alexianer" OR "Havelhöhe" OR "Theodor-Wenzel-Werk" Psychologe OR Psychologin OR PiA OR PT1',
-        '"Oberberg" OR "Limes Schlossklinik" OR "Ernst von Bergmann" OR "Martin Gropius" OR "Asklepios" Psychologe OR Psychologin OR PiA',
-        '"Universitätsklinikum Leipzig" OR "Park-Klinikum" OR "St. Georg" OR "Altscherbitz" OR "UKH Halle" Psychologe OR Psychologin OR PiA'
+    # 1. Gezielte Job-Suchen (nur echte Ausschreibungen, keine News-Artikel)
+    job_queries = [
+        '"Praktische Tätigkeit 1" (Berlin OR Brandenburg OR Leipzig OR Halle)',
+        '"PT1" (Psychotherapie OR Psychiatrie) (Berlin OR Brandenburg OR Leipzig OR Halle)',
+        '"PiA" (Psychiatrie OR Psychosomatik) (Berlin OR Brandenburg OR Leipzig)',
+        '("Psychologe" OR "Psychologin" OR "Psycholog*in") "(m/w/d)" (Klinik OR Psychiatrie OR Forensik OR Sucht OR Reha) (Berlin OR Brandenburg)',
+        '("Psychologe" OR "Psychologin" OR "Psycholog*in") "(m/w/d)" (Klinik OR Psychiatrie OR Forensik OR Sucht OR Reha) (Leipzig OR Halle)',
+        '("Maßregelvollzug" OR "Justizvollzug" OR "Plötzensee") ("Psychologe" OR "Psychologin" OR "PiA" OR "PT1") (Berlin OR Brandenburg)'
     ]
 
-    for q in queries:
+    for q in job_queries:
         eq = urllib.parse.quote(q)
-        feeds = [u("https://google.com", f"rss/search?q={eq}&hl=de&gl=DE&ceid=DE:de"), u("https://bing.com", f"news/search?q={eq}&format=rss")]
+        feeds = [
+            u("https://google.com", f"rss/search?q={eq}&hl=de&gl=DE&ceid=DE:de"),
+            u("https://bing.com", f"news/search?q={eq}&format=rss")
+        ]
         for feed in feeds:
             try:
                 resp = requests.get(feed, headers=HEADERS, timeout=12)
                 if resp.status_code != 200: continue
-                for item in ET.fromstring(resp.content).findall(".//item")[:4]:
-                    title, link = item.findtext("title", ""), item.findtext("link", "")
+                for item in ET.fromstring(resp.content).findall(".//item")[:5]:
+                    title = item.findtext("title", "")
+                    link = item.findtext("link", "")
                     guid = item.findtext("guid", link)
-                    if guid and guid not in seen:
-                        seen.add(guid); new_hits += 1
-                        send_tg(f"🆕 <b>Neuer Stellen-Treffer!</b>\n\n<b>{title}</b>\n🔗 <a href='{link}'>Zur Ausschreibung</a>")
+                    t_low = title.lower()
+                    # Strenger Filter: Muss ein Job-Begriff im Titel stehen
+                    if any(w in t_low for w in ["pt1", "pt 1", "praktische tätigkeit", "pia", "psycholog", "m/w/d", "stellenangebot", "job"]):
+                        if guid and guid not in seen:
+                            seen.add(guid); new_hits += 1
+                            send_tg(f"💼 <b>Konkrete Stellenanzeige (Web):</b>\n\n<b>{title}</b>\n🔗 <a href='{link}'>Direkt zur Anzeige</a>")
             except Exception: pass
 
+    # 2. Direkte Extraktion einzelner Job-Links von den Klinik-Seiten
     clinics = [
         ("UKL Leipzig", "www.uniklinikum-leipzig.de", "karriere/stellenangebote"),
-        ("Park-Klinikum Leipzig", "www.helios-gesundheit.de", "standorte-angebote/kliniken/leipzig-park-klinikum/karriere"),
+        ("Helios Park-Klinikum Leipzig", "www.helios-gesundheit.de", "standorte-angebote/kliniken/leipzig-park-klinikum/karriere"),
         ("St. Georg Leipzig", "www.sanktgeorg.de", "mitarbeiter-karriere/stellenangebote.html"),
         ("SKH Altscherbitz", "www.skh-altscherbitz.sachsen.de", "karriere/stellenangebote"),
         ("Oberberg Kliniken", "www.oberbergkliniken.de", "karriere/stellenangebote"),
         ("MEDIAN Kliniken", "www.median-kliniken.de", "de/karriere/stellenangebote"),
         ("Waldkrankenhaus Bad Düben", "www.waldkrankenhaus-bad-dueben.de", "karriere/offene-stellen"),
-        ("Eisenmoorbad Bad Schmiedeberg", "www.eisenmoorbad.de", "karriere/stellenangebote"),
         ("UKH Halle", "www.umh.de", "karriere/stellenangebote"),
         ("Diakoniewerk Halle", "www.diakoniewerk-halle.de", "karriere/stellenangebote"),
         ("St. Elisabeth Halle", "www.krankenhaus-halle-saale.de", "karriere/stellenangebote"),
@@ -89,9 +91,7 @@ def run():
         ("LAGO Wannsee", "www.berlin-suchthilfe.de", "karriere"),
         ("JVA Plötzensee & Justiz", "www.berlin.de", "justizvollzug/karriere"),
         ("KMV Maßregelvollzug", "www.berlin.de", "kmv/aktuelles/karriere"),
-        ("Karriereportal Berlin", "www.karriereportal-stellen.berlin.de", ""),
         ("Forensik Charité", "forensik.charite.de", "ueber_das_institut/karriere"),
-        ("Justiz Brandenburg", "mdj.brandenburg.de", "mdj/de/karriere/justizvollzug"),
         ("Vivantes", "karriere.vivantes.de", "jobs"),
         ("Charité Berlin", "karriere.charite.de", "stellenangebote"),
         ("Jüdisches Krankenhaus", "www.juedisches-krankenhaus.de", "karriere/stellenangebote.html"),
@@ -120,27 +120,31 @@ def run():
         ("Seenland Hoyerswerda", "www.sana.de", "seenlandklinikum/karriere")
     ]
 
-    kws = ["praktische tätigkeit", "pt1", "pt 1", "pt i", "pia", "psychotherapeut in ausbildung", "psychologin in ausbildung", "psychologe in ausbildung", "psychologe", "psychologin", "psycholog*in", "psycholog:in", "m.sc. psychologie", "forensisch", "maßregelvollzug", "justizvollzug", "suchttherapeut", "psychosomatik"]
+    # Nur echte Stellen-Keywords (keine allgemeinen Abteilungsnamen!)
+    job_kws = ["praktische tätigkeit", "pt1", "pt 1", "pt i", "pia", "psychotherapeut in ausbildung", "psychologin in ausbildung", "psychologe in ausbildung", "psychologe", "psychologin", "psycholog*in", "psycholog:in", "m.sc. psychologie"]
 
     for name, domain, path in clinics:
-        url = u(domain, path)
+        base_url = u(domain, path)
         try:
-            resp = requests.get(url, headers=HEADERS, timeout=12)
-            if resp.status_code == 200:
-                txt = resp.text.lower()
-                for kw in kws:
-                    if kw in txt:
-                        key = f"{name}:{kw}"
-                        if key not in seen:
-                            seen.add(key); new_hits += 1
-                            send_tg(f"🏥 <b>Klinik-Treffer bei {name}!</b>\nStichwort <b>„{kw}“</b> gefunden.\n🔗 <a href='{url}'>Direkt zur Jobbörse</a>")
-                        break
+            resp = requests.get(base_url, headers=HEADERS, timeout=12)
+            if resp.status_code != 200: continue
+            # Sucht gezielt nach einzelnen <a>-Links (Stellentitel + direkter Link zur Ausschreibung)
+            links = re.findall(r'<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', resp.text, re.IGNORECASE | re.DOTALL)
+            for href, raw_title in links:
+                clean_title = re.sub(r'<[^>]+>', ' ', raw_title)
+                clean_title = re.sub(r'\s+', ' ', clean_title).strip()
+                t_low = clean_title.lower()
+                if len(clean_title) < 8 or len(clean_title) > 160: continue
+                if any(kw in t_low for kw in job_kws):
+                    full_link = href if href.startswith("http") else (PROTO + domain.strip("/") + (href if href.startswith("/") else S + href))
+                    if full_link not in seen:
+                        seen.add(full_link); new_hits += 1
+                        send_tg(f"🏥 <b>{name} – Konkrete Stelle:</b>\n\n<b>{clean_title}</b>\n🔗 <a href='{full_link}'>Direkt zur Stellenanzeige</a>")
         except Exception: pass
 
     if new_hits > 0:
         json.dump(list(seen), open(SEEN_FILE, "w"))
-    else:
-        send_tg("ℹ️ <b>Suchlauf beendet:</b> Alle 66 Kliniken & Feeds geprüft – aktuell keine weiteren neuen Treffer.")
 
 run()
+
 
