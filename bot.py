@@ -4,12 +4,13 @@ TOKEN = os.environ["TELEGRAM_TOKEN"].strip()
 CHAT_ID = os.environ["TELEGRAM_CHAT_ID"].strip()
 SEEN_FILE = "seen_jobs.json"
 S = chr(47)
+PROTO = "https:" + S + S
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0 Safari/537.36"}
 
 def u(domain, path=""):
-    d = domain.replace("https://", "").replace("http://", "").strip("/")
+    d = domain.strip("/")
     p = path.strip("/").replace("/", S)
-    return "https:" + S + S + d + (S + p if p else "")
+    return PROTO + d + (S + p if p else "")
 
 def send_tg(text):
     url = u("api.telegram.org", f"bot{TOKEN}/sendMessage")
@@ -25,7 +26,8 @@ def run():
         '"Praktische Tätigkeit 1" Berlin OR Brandenburg OR Leipzig OR Halle',
         '"PT1" Psychotherapie Berlin OR Brandenburg OR Leipzig OR Halle',
         '"PiA" Psychiatrie OR Psychosomatik Berlin OR Brandenburg OR Leipzig',
-        '"Plötzensee" OR "Maßregelvollzug" OR "Forensische Psychiatrie" Berlin OR Brandenburg OR Altscherbitz Psychologe OR Psychologin OR PiA',
+        '"Plötzensee" OR "Justizvollzugskrankenhaus" OR "JVA" Berlin OR Brandenburg OR Leipzig Psychologe OR Psychologin OR PiA',
+        '"Maßregelvollzug" OR "Forensische Psychiatrie" Berlin OR Brandenburg OR Altscherbitz Psychologe OR Psychologin OR PiA',
         '"Psychosomatik" OR "Suchttherapie" Reha Psychologe OR Psychologin Berlin OR Brandenburg OR Leipzig',
         '"Psychologe" OR "Psychologin" Klinik Berlin OR Brandenburg Stellenangebot',
         '"Psychologe" OR "Psychologin" Klinik Leipzig OR Halle Stellenangebot',
@@ -36,7 +38,8 @@ def run():
 
     for q in queries:
         eq = urllib.parse.quote(q)
-        for feed in [u("https://google.com", f"rss/search?q={eq}&hl=de&gl=DE&ceid=DE:de"), u("https://bing.com", f"news/search?q={eq}&format=rss")]:
+        feeds = [u("https://google.com", f"rss/search?q={eq}&hl=de&gl=DE&ceid=DE:de"), u("https://bing.com", f"news/search?q={eq}&format=rss")]
+        for feed in feeds:
             try:
                 resp = requests.get(feed, headers=HEADERS, timeout=12)
                 if resp.status_code != 200: continue
@@ -140,6 +143,4 @@ def run():
         send_tg("ℹ️ <b>Suchlauf beendet:</b> Alle 66 Kliniken & Feeds geprüft – aktuell keine weiteren neuen Treffer.")
 
 run()
-
-    ]
 
