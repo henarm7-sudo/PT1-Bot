@@ -1,5 +1,4 @@
-Vivantes (Psychotherapeut)|karriere.vivantes.de|jobs?search=Psychotherapeut
-Vivantes (Psycholog)|karriere.vivantes.de|jobs?search=Psycholog
+Vivantes Stellenportal|karriere.vivantes.de|stellenportal
 GLG / Martin Gropius Krankenhaus|www.glg-karriere.de|stellenangebote
 Theodor-Wenzel-Werk|www.tww-berlin.de|jobs/stellenangebote
 Charité Berlin|karriere.charite.de|stellenangebote
@@ -7,22 +6,20 @@ Alexianer Berlin|www.alexianer.de|karriere/stellenangebote
 Alexianer Weißensee|www.alexianer-berlin-weissensee.de|karriere/stellenangebote
 Alexianer Hedwigkliniken|www.alexianer-berlin-hedwigkliniken.de|karriere/stellenangebote
 Havelhöhe|www.havelhoehe.de|karriere/stellenangebote.html
-Jüdisches Krankenhaus|www.juedisches-krankenhaus.de|karriere/stellenangebote.html
+Jüdisches Krankenhaus Berlin|www.juedisches-krankenhaus.de|karriere
 KEH Herzberge|www.keh-berlin.de|de/karriere/stellenangebote
 DRK Kliniken Berlin|karriere.drk-kliniken-berlin.de|stellenangebote
-St. Joseph Tempelhof|www.sjk.de|karriere/stellenangebote
+St. Joseph Krankenhaus Tempelhof|www.joseph-kliniken.de|karriere/stellenangebote
 Helios Kliniken|www.helios-gesundheit.de|karriere/jobs
-Oberberg Kliniken|www.oberbergkliniken.de|karriere/stellenangebote
-Limes Schlosskliniken|www.limes-schlosskliniken.de|karriere
-Heiligenfeld Berlin|www.heiligenfeld.de|karriere/stellenangebote
-Park-Klinik Sophie Charlotte|www.parkklinik-sophie-charlotte.de|karriere
-Schlosspark-Klinik|www.schlosspark-klinik.de|karriere/stellenangebote
-Ernst von Bergmann Potsdam|karriere.evb-gesundheit.de|jobs
+Oberberg Kliniken|oberbergkliniken.de|karriere/stellenangebote
+Limes Schlosskliniken|www.limes-schlosskliniken.de|klinik/karriere
+Heiligenfeld Kliniken|www.heiligenfeld.de|karriere/stellenangebote
+Ernst von Bergmann Potsdam|www.evb-gesundheit.de|karriere
 Immanuel Rüdersdorf|immanuelalbertinen.de|karriere/stellenangebote
 Asklepios Kliniken|www.asklepios.com|karriere/stellenangebote
 UKRB Neuruppin|karriere.ruppiner-kliniken.de|
-Havelland Nauen|www.havelland-kliniken.de|Karriere/Stellenangebote
-Oberhavel Hennigsdorf|www.oberhavel-kliniken.de|karriere/stellenangebote.html
+Havelland Kliniken Nauen|www.havelland-kliniken.de|Karriere/Stellenangebote
+Oberhavel Kliniken Hennigsdorf|www.oberhavel-kliniken.de|karriere/stellenangebote.html
 Johanniter Treuenbrietzen|www.johanniter.de|johanniter-kliniken/johanniter-krankenhaus-im-flaeming-treuenbrietzen/karriere
 Klinikum Frankfurt (Oder)|www.klinikumffo.de|karriere/stellenangebote
 MUL-CT Cottbus|karriere.mul-ct.de|
@@ -34,10 +31,10 @@ Klinik am See Rüdersdorf|www.klinikamsee.com|karriere/stellenangebote
 Sana Kliniken|www.sana.de|karriere/stellenangebote
 Salus Lindow|www.salus-lindow.de|karriere/stellenangebote
 Fontane-Klinik Motzen|www.fontane-klinik.de|karriere
-Tannenhof|www.tannenhof.de|jobs-karriere
-LAGO Wannsee|www.berlin-suchthilfe.de|karriere
-JVA Plötzensee & Justiz|www.berlin.de|justizvollzug/karriere
-KMV Maßregelvollzug|www.berlin.de|kmv/aktuelles/karriere
+Tannenhof Berlin-Brandenburg|www.tannenhof.de|jobs-karriere
+Fachklinik LAGO Wannsee|www.berlin-suchthilfe.de|karriere
+JVA Plötzensee & Justiz Berlin|www.berlin.de|justizvollzug/karriere
+KMV Maßregelvollzug Berlin|www.berlin.de|kmv/aktuelles/karriere
 Forensik Charité|forensik.charite.de|ueber_das_institut/karriere
 UKL Leipzig|www.uniklinikum-leipzig.de|karriere/stellenangebote
 St. Georg Leipzig|www.sanktgeorg.de|mitarbeiter-karriere/stellenangebote.html
