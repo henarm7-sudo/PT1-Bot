@@ -19,7 +19,7 @@ BAD_WORDS = [
 ]
 
 ROLE_KWS = ["praktische tätigkeit", "pt1", "pt 1", "pt i", "pia", "psycholog", "psychotherapeut"]
-TITLE_SIGNALS = ["m/w/d", "w/m/d", "d/m/w", "m/w/x", "in ausbildung", "pt1", "pt 1", "pt i", "praktische tätigkeit", "vollzeit", "teilzeit", "unbefristet", "befristet"]
+TITLE_SIGNALS = ["m/w/d", "w/m/d", "d/m/w", "m/w/x", "*in", ":in", "/in", "in ausbildung", "pt1", "pt 1", "pt i", "praktische tätigkeit", "vollzeit", "teilzeit", "unbefristet", "befristet"]
 
 def u(domain, path=""):
     d = domain.replace("https:", "").replace("http:", "").strip("/")
@@ -32,13 +32,10 @@ def send_tg(text):
 
 def is_real_job(line_text):
     t_low = line_text.lower()
-    # 1. Keine ganzen Fließtext-Sätze (enden mit Punkt oder Ausrufezeichen)
     if line_text.endswith(".") or line_text.endswith("!") or line_text.endswith("?"):
         return False
-    # 2. Keine Blacklist-Wörter oder Werbesätze
     if any(b in t_low for b in BAD_WORDS):
         return False
-    # 3. PIA-Check
     if re.search(r'\bpia\b', t_low) and not any(ok in t_low for ok in ["ausbildung", "praktisch", "pt1", "pt 1", "m/w/d", "w/m/d"]):
         return False
     return any(rk in t_low for rk in ROLE_KWS) and any(sig in t_low for sig in TITLE_SIGNALS)
@@ -54,18 +51,7 @@ def interact_and_read(page, base_url):
         except Exception:
             pass
 
-    # Nur ins Suchfeld tippen, wenn die URL nicht schon eine eigene Suche (?search=...) mitbringt
-    if "?" not in base_url:
-        try:
-            search_input = page.locator("input[type='search'], input[placeholder*='Such' i], input[placeholder*='Job' i], input[placeholder*='Stelle' i], input[name*='q' i], input[name*='search' i]").first
-            if search_input.is_visible(timeout=400):
-                search_input.fill("Psych")
-                search_input.press("Enter")
-                page.wait_for_timeout(1500)
-        except Exception:
-            pass
-
-    for _ in range(2):
+    for _ in range(3):
         try:
             page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
             page.wait_for_timeout(700)
@@ -100,7 +86,7 @@ def interact_and_read(page, base_url):
 
 def run():
     seen = set(json.load(open(SEEN_FILE))) if os.path.exists(SEEN_FILE) else set()
-    hits, checked = 0, 0
+    hits = 0
 
     if os.path.exists("clinics.txt"):
         with sync_playwright() as p:
@@ -116,14 +102,12 @@ def run():
                 try:
                     page.goto(base_url, timeout=18000, wait_until="domcontentloaded")
                     page.wait_for_timeout(1500)
-                    checked += 1
                     for job_title, job_url in interact_and_read(page, base_url):
                         uid = f"{name}|{job_title.lower()}"
                         if uid not in seen:
                             seen.add(uid); hits += 1
                             send_tg(f"🏥 <b>{name}:</b>\n\n<b>{job_title}</b>\n🔗 <a href='{job_url}'>Zur Stellenanzeige / Jobbörse</a>")
-                except Exception as e:
-                    print(f"Skip {name}: {e}")
+                except Exception:
                     continue
             browser.close()
 
